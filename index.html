@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>AI 魔法画师 · 清透水境</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --primary-blue: #4a9eff;
+            --blue-light: #7bb8ff;
+            --card-bg: rgba(255, 255, 255, 0.38);
+            --card-border: rgba(255, 255, 255, 0.5);
+            --text-primary: #1a4a6e;
+            --text-secondary: #3a6a8e;
+            --input-bg: rgba(255, 255, 255, 0.55);
+            --input-border: rgba(74, 158, 255, 0.25);
+            --btn-gradient: linear-gradient(135deg, #4a9eff 0%, #2d78cc 100%);
+        }
+
+        body {
+            font-family: -apple-system, 'SF Pro Text', 'Inter', system-ui, 'Segoe UI', 'PingFang SC', Roboto, sans-serif;
+            min-height: 100vh;
+            padding: 32px 24px;
+            position: relative;
+            color: var(--text-primary);
+            background: linear-gradient(145deg, #e8f4ff 0%, #d0e8ff 100%);
+        }
+
+        #waterCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            display: block;
+        }
+
+        .container { max-width: 1400px; margin: 0 auto; position: relative; z-index: 10; }
+
+        /* 登录/注册卡片样式 */
+        .auth-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 80vh;
+        }
+
+        .auth-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border-radius: 48px;
+            border: 0.5px solid var(--card-border);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255,255,255,0.7);
+            width: 100%;
+            max-width: 500px;
+            padding: 40px 36px;
+        }
+
+        .auth-card h2 {
+            font-size: 2rem;
+            font-weight: 600;
+            text-align: center;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #1a6bb0, #4a9eff);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+
+        .auth-tabs {
+            display: flex;
+            gap: 20px;
+            margin: 24px 0 28px;
+            justify-content: center;
+        }
+
+        .auth-tab {
+            font-size: 1rem;
+            font-weight: 500;
+            padding: 8px 24px;
+            border-radius: 60px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.3);
+            color: #3a6a8e;
+            border: 0.5px solid rgba(255,255,255,0.4);
+        }
+
+        .auth-tab.active {
+            background: var(--primary-blue);
+            color: white;
+            border-color: var(--primary-blue);
+            box-shadow: 0 4px 12px rgba(74,158,255,0.3);
+        }
+
+        .auth-input-group {
+            margin-bottom: 20px;
+        }
+
+        .auth-input-group label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #4a7a9e;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .auth-input-group input {
+            width: 100%;
+            background: var(--input-bg);
+            border: 0.5px solid var(--input-border);
+            border-radius: 28px;
+            padding: 14px 20px;
+            font-size: 1rem;
+            color: #1a4a6e;
+            outline: none;
+        }
+
+        .auth-input-group input:focus {
+            border-color: var(--primary-blue);
+            background: rgba(255, 255, 255, 0.85);
+            box-shadow: 0 0 0 3px rgba(74, 158, 255, 0.15);
+        }
+
+        .code-row {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+        .code-row input { flex: 1; }
+        .get-code-btn {
+            background: rgba(74, 158, 255, 0.2);
+            border: 0.5px solid rgba(74, 158, 255, 0.4);
+            padding: 14px 20px;
+            border-radius: 28px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 500;
+            white-space: nowrap;
+            transition: 0.2s;
+            color: #2d6aa0;
+        }
+        .get-code-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .auth-btn {
+            width: 100%;
+            background: var(--btn-gradient);
+            border: none;
+            padding: 14px;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 1rem;
+            color: white;
+            cursor: pointer;
+            margin-top: 12px;
+            transition: 0.2s;
+        }
+        .auth-btn:hover { transform: translateY(-1px); filter: brightness(1.05); box-shadow: 0 8px 20px rgba(74, 158, 255, 0.3); }
+
+        .auth-switch {
+            text-align: center;
+            margin-top: 24px;
+            font-size: 0.85rem;
+            color: #4a7a9e;
+        }
+        .auth-switch span {
+            color: var(--primary-blue);
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .auth-error {
+            background: rgba(231, 76, 60, 0.15);
+            border-radius: 28px;
+            padding: 12px;
+            text-align: center;
+            color: #c0392b;
+            font-size: 0.8rem;
+            margin-bottom: 16px;
+            display: none;
+        }
+
+        /* 主绘画界面 */
+        .painting-interface { display: none; }
+        .hero { text-align: center; margin-bottom: 48px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+        .hero h1 { font-size: 2.8rem; font-weight: 600; background: linear-gradient(135deg, #1a6bb0, #4a9eff, #7bb8ff); background-clip: text; -webkit-background-clip: text; color: transparent; }
+        .user-info { display: flex; align-items: center; gap: 20px; background: rgba(255,255,255,0.35); padding: 8px 20px; border-radius: 60px; }
+        .user-avatar { width: 36px; height: 36px; background: var(--primary-blue); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: 600; }
+        .logout-btn { background: rgba(74,158,255,0.2); border: 0.5px solid rgba(74,158,255,0.4); padding: 6px 16px; border-radius: 40px; cursor: pointer; font-size: 0.8rem; }
+        .badge { display: inline-block; background: rgba(255,255,255,0.45); backdrop-filter: blur(12px); border-radius: 60px; padding: 6px 20px; font-size: 0.8rem; color: #2d6aa0; }
+
+        .dashboard { display: flex; flex-wrap: wrap; gap: 28px; margin-bottom: 48px; }
+        .card { background: var(--card-bg); backdrop-filter: blur(20px); border-radius: 32px; border: 0.5px solid var(--card-border); box-shadow: 0 8px 32px rgba(0,0,0,0.04); transition: all 0.3s; }
+        .card:hover { background: rgba(255,255,255,0.48); transform: translateY(-2px); }
+        .config-card { flex: 1.2; min-width: 300px; }
+        .result-card { flex: 2; min-width: 380px; }
+        .card-header { padding: 22px 26px 0; border-bottom: 0.5px solid rgba(255,255,255,0.4); padding-bottom: 16px; }
+        .card-header h2 { font-size: 1.2rem; font-weight: 590; color: #1a5a8a; }
+        .card-content { padding: 24px 26px 32px; }
+        .input-group { margin-bottom: 24px; }
+        .input-group label { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #4a7a9e; margin-bottom: 8px; display: block; }
+        input, select, textarea { width: 100%; background: var(--input-bg); border: 0.5px solid var(--input-border); border-radius: 20px; padding: 12px 18px; font-size: 0.9rem; color: #1a4a6e; outline: none; }
+        textarea { min-height: 96px; resize: vertical; }
+        .double-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .radio-group { display: flex; gap: 24px; background: rgba(255,255,255,0.35); padding: 8px 20px; border-radius: 48px; }
+        .radio-group span { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: #2d6aa0; }
+        .radio-group input { width: 18px; height: 18px; accent-color: #4a9eff; }
+        .ref-area { background: rgba(255,255,255,0.3); border-radius: 20px; padding: 12px; border: 0.5px dashed rgba(74,158,255,0.4); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .ref-preview { width: 56px; height: 56px; border-radius: 16px; object-fit: cover; display: none; border: 1px solid var(--primary-blue); }
+        .ref-label { background: rgba(74,158,255,0.15); padding: 8px 16px; border-radius: 32px; font-size: 0.8rem; cursor: pointer; }
+        .magic-btn { width: 100%; background: var(--btn-gradient); border: none; padding: 14px; border-radius: 32px; font-weight: 600; font-size: 1rem; color: white; cursor: pointer; margin-top: 20px; transition: 0.2s; }
+        .multi-result { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 8px; }
+        .result-item { flex: 1 1 200px; background: rgba(255,255,255,0.3); border-radius: 24px; padding: 8px; cursor: pointer; transition: 0.2s; }
+        .result-item:hover { border-color: var(--primary-blue); transform: scale(1.01); }
+        .result-item img { width: 100%; border-radius: 20px; aspect-ratio: 1/1; object-fit: cover; }
+        .art-frame { background: rgba(255,255,255,0.25); border-radius: 28px; min-height: 320px; padding: 16px; position: relative; }
+        .placeholder-text { display: flex; flex-direction: column; align-items: center; gap: 12px; color: #5a8ab0; padding: 40px 0; }
+        .loading-wrapper { position: absolute; inset: 0; background: rgba(255,255,255,0.6); border-radius: 28px; display: none; align-items: center; justify-content: center; flex-direction: column; backdrop-filter: blur(12px); z-index: 12; }
+        .spinner-neo { width: 44px; height: 44px; border: 3px solid rgba(74,158,255,0.3); border-top-color: #4a9eff; border-radius: 50%; animation: spin 1s ease infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        /* ========== 历史画廊 ========== */
+        .history-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+            gap: 20px;
+            max-height: 520px;
+            overflow-y: auto;
+            padding: 4px;
+            scrollbar-width: thin;
+        }
+        
+        .history-card {
+            background: rgba(255, 255, 255, 0.4);
+            border-radius: 24px;
+            border: 0.5px solid rgba(255, 255, 255, 0.5);
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            height: 280px;
+        }
+        .history-card:hover {
+            transform: translateY(-3px);
+            background: rgba(255, 255, 255, 0.65);
+            border-color: var(--primary-blue);
+        }
+        .history-img {
+            width: 100%;
+            height: 140px;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+        .history-info {
+            padding: 8px 10px;
+            font-size: 0.7rem;
+            display: flex;
+            justify-content: space-between;
+            color: #2d6aa0;
+            border-bottom: 0.5px solid rgba(74, 158, 255, 0.2);
+            flex-shrink: 0;
+        }
+        
+        .history-prompt {
+            padding: 8px 10px;
+            font-size: 0.7rem;
+            color: #3a6a8e;
+            line-height: 1.4;
+            position: relative;
+            height: 70px;
+            overflow: hidden;
+            flex-shrink: 0;
+            transition: all 0.3s ease;
+        }
+        
+        .prompt-text {
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .history-prompt:hover .prompt-text {
+            opacity: 0.3;
+        }
+        
+        .apply-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s ease 0.1s;
+            pointer-events: none;
+            background: transparent;
+        }
+        
+        .history-prompt:hover .apply-overlay {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        
+        .apply-btn-text {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(8px);
+            border: 0.5px solid rgba(74,158,255,0.3);
+            font-size: 0.7rem;
+            font-weight: 500;
+            color: #3a6a8e;
+            letter-spacing: 1px;
+            cursor: pointer;
+            padding: 4px 12px;
+            border-radius: 40px;
+            transition: all 0.2s ease;
+            font-family: inherit;
+            white-space: nowrap;
+        }
+        
+        .apply-btn-text:hover {
+            color: #2d6aa0;
+            transform: scale(1.02);
+            background: white;
+        }
+        
+        .clear-history { background: rgba(74,158,255,0.12); border: 0.5px solid rgba(74,158,255,0.3); padding: 6px 16px; border-radius: 32px; color: #2d6aa0; cursor: pointer; }
+
+        /* 历史详情弹窗 */
+        .modal-overlay, .history-detail-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(20px); z-index: 2000; visibility: hidden; opacity: 0; transition: 0.25s; display: flex; align-items: center; justify-content: center;
+        }
+        .modal-overlay.active, .history-detail-overlay.active { visibility: visible; opacity: 1; }
+        
+        .history-detail-container {
+            width: 90%;
+            max-width: 1000px;
+            max-height: 90vh;
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 32px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.3);
+        }
+        
+        .history-detail-header {
+            flex-shrink: 0;
+            padding: 16px 24px;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+            background: white;
+        }
+        .history-detail-header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .detail-date {
+            font-size: 0.8rem;
+            background: rgba(74, 158, 255, 0.12);
+            padding: 4px 14px;
+            border-radius: 30px;
+            color: #2d6aa0;
+        }
+        .close-detail-btn {
+            background: rgba(0, 0, 0, 0.05);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s ease;
+            color: #666;
+        }
+        .close-detail-btn:hover {
+            background: rgba(231, 76, 60, 0.2);
+            color: #e74c3c;
+        }
+        .detail-prompt {
+            font-size: 0.8rem;
+            background: #f5f7fa;
+            padding: 8px 14px;
+            border-radius: 20px;
+            color: #3a6a8e;
+            word-break: break-word;
+            white-space: pre-wrap;
+            line-height: 1.4;
+            max-height: 80px;
+            overflow-y: auto;
+        }
+        
+        .history-long-gallery {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 24px;
+            scrollbar-width: thin;
+        }
+        
+        .history-long-item {
+            background: transparent;
+            border-radius: 16px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+            width: 100%;
+            display: block;
+        }
+        .history-long-item:hover {
+            transform: scale(1.02);
+        }
+        .history-long-item img {
+            width: 100%;
+            height: auto;
+            display: block;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        /* 大图查看器 */
+        .image-viewer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.92);
+            backdrop-filter: blur(20px);
+            z-index: 3000;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .image-viewer.active { display: flex; }
+        .viewer-main { flex: 1; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 0; cursor: pointer; }
+        .viewer-image { max-width: 85vw; max-height: 75vh; object-fit: contain; border-radius: 16px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); pointer-events: none; }
+        .viewer-footer { flex-shrink: 0; padding: 20px 0 40px; width: 100%; display: flex; justify-content: center; align-items: center; }
+        .viewer-nav { display: flex; gap: 30px; align-items: center; background: rgba(255,255,255,0.2); backdrop-filter: blur(20px); padding: 12px 32px; border-radius: 60px; border: 0.5px solid rgba(255,255,255,0.3); }
+        .nav-btn { background: var(--primary-blue); border: none; width: 48px; height: 48px; border-radius: 50%; font-size: 24px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s; color: white; }
+        .nav-btn:hover { transform: scale(1.08); background: #2d78cc; }
+        .viewer-counter { font-size: 1.1rem; color: white; font-weight: 500; min-width: 80px; text-align: center; letter-spacing: 1px; }
+        .close-viewer { position: absolute; top: 24px; right: 32px; background: rgba(231, 76, 60, 0.85); border: none; width: 48px; height: 48px; border-radius: 50%; font-size: 28px; cursor: pointer; color: white; display: flex; align-items: center; justify-content: center; transition: 0.2s; z-index: 3001; }
+        .close-viewer:hover { background: #e74c3c; transform: scale(1.05); }
+        
+        @media (max-width: 700px) {
+            .viewer-nav { padding: 10px 24px; gap: 20px; }
+            .nav-btn { width: 42px; height: 42px; font-size: 20px; }
+            .close-viewer { top: 16px; right: 20px; width: 40px; height: 40px; font-size: 24px; }
+            .viewer-counter { font-size: 0.9rem; min-width: 65px; }
+            .history-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+            .history-detail-container { width: 95%; }
+            .history-long-gallery { padding: 16px; gap: 16px; grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="waterCanvas"></canvas>
+
+    <!-- 登录注册界面 -->
+    <div id="authContainer" class="container auth-wrapper">
+        <div class="auth-card">
+            <h2>✨ AI 魔法画师</h2>
+            <div class="auth-tabs"><div class="auth-tab active" data-tab="login">登录</div><div class="auth-tab" data-tab="register">注册</div></div>
+            <div id="authError" class="auth-error"></div>
+            <div id="loginForm">
+                <div class="auth-input-group"><label>📧 邮箱地址</label><input type="email" id="loginEmail" placeholder="your@email.com"></div>
+                <div class="auth-input-group"><label>🔒 密码</label><input type="password" id="loginPassword" placeholder="请输入密码"></div>
+                <button class="auth-btn" id="doLoginBtn">登录</button>
+            </div>
+            <div id="registerForm" style="display:none;">
+                <div class="auth-input-group"><label>📧 邮箱地址</label><div class="code-row"><input type="email" id="regEmail" placeholder="your@email.com"><button type="button" class="get-code-btn" id="sendCodeBtn">获取验证码</button></div></div>
+                <div class="auth-input-group"><label>✉️ 验证码</label><input type="text" id="regCode" placeholder="请输入验证码"></div>
+                <div class="auth-input-group"><label>🔒 密码 (至少6位)</label><input type="password" id="regPassword" placeholder="密码"></div>
+                <div class="auth-input-group"><label>🔒 确认密码</label><input type="password" id="regConfirmPwd" placeholder="再次输入密码"></div>
+                <button class="auth-btn" id="doRegisterBtn">注册新账号</button>
+            </div>
+            <div class="auth-switch">没有账号？<span id="switchToRegister">立即注册</span></div>
+        </div>
+    </div>
+
+    <!-- 主绘画界面 -->
+    <div id="paintingInterface" class="painting-interface">
+        <div class="container">
+            <div class="hero"><div><h1>✨ AI 魔法画师 · 清透水境</h1><div class="badge">💎 智能归类 | 固定卡片 | 完整展示</div></div><div class="user-info"><div class="user-avatar" id="userAvatar">👤</div><span id="userDisplay"></span><div class="logout-btn" id="logoutBtn">退出登录</div></div></div>
+            <div class="dashboard">
+                <div class="card config-card">
+                    <div class="card-header"><h2>🎛️ 创作天地</h2><span>CRISP</span></div>
+                    <div class="card-content">
+                        <div class="input-group"><label>🔑 API Key</label><input type="password" id="apiKey" placeholder="sk-..."></div>
+                        <div class="input-group"><label>🎨 画面描述</label><textarea id="prompt" placeholder="清澈水面，波光粼粼，夏日微风..."></textarea></div>
+                        <div class="double-row"><div><label>🧠 模型</label><select id="model"><option value="dall-e-3">DALL·E 3</option><option value="gpt-image-2">GPT-image-2</option></select></div><div><label>📐 尺寸</label><select id="size"><option value="1024x1024">方形</option><option value="1792x1024">宽幅</option><option value="1024x1792">竖版</option></select></div></div>
+                        <div class="input-group"><label>📸 生成数量</label><div class="radio-group"><span><input type="radio" name="batchNum" value="1" checked> 1张</span><span><input type="radio" name="batchNum" value="2"> 2张</span><span><input type="radio" name="batchNum" value="4"> 4张</span></div></div>
+                        <div class="input-group"><label>🖼️ 参考图</label><div class="ref-area"><img id="refPreviewImg" class="ref-preview"><label class="ref-label">📂 上传 <input type="file" id="refUpload" accept="image/*" style="display:none"></label><span id="refFileName">未选择</span><button type="button" id="clearRefBtn" style="background:transparent; border:none;">✖️</button></div></div>
+                        <button class="magic-btn" id="genBtn">✨ 开始创作</button>
+                    </div>
+                </div>
+                <div class="card result-card">
+                    <div class="card-header"><h2>🖼️ 灵感画廊</h2><span>点击图片放大</span></div>
+                    <div class="card-content"><div class="art-frame"><div id="liveResultArea" class="multi-result"><div class="placeholder-text">💧 轻移鼠标 · 看水波荡漾</div></div><div id="liveLoading" class="loading-wrapper"><div class="spinner-neo"></div><div>绘制中...</div></div></div><div id="errorMsg" style="display:none; margin-top:16px; padding:12px; background:rgba(231,76,60,0.15); border-radius:24px; color:#c0392b;"></div></div>
+                </div>
+            </div>
+            <div class="card"><div class="card-header"><h2>📅 创作记忆</h2><button id="clearHistoryBtn" class="clear-history">清空</button></div><div class="card-content"><div id="historyGrid" class="history-grid"><div class="placeholder-text">✨ 生成作品将归档</div></div></div></div>
+        </div>
+    </div>
+
+    <!-- 历史详情弹窗 -->
+    <div id="historyDetailModal" class="history-detail-overlay">
+        <div class="history-detail-container">
+            <div class="history-detail-header">
+                <div class="history-detail-header-top">
+                    <span id="detailDate" class="detail-date"></span>
+                    <button id="closeDetailBtn" class="close-detail-btn">✕</button>
+                </div>
+                <div id="detailPromptArea" class="detail-prompt"></div>
+            </div>
+            <div id="detailLongGallery" class="history-long-gallery"></div>
+        </div>
+    </div>
+
+    <!-- 大图查看器 -->
+    <div id="imageViewer" class="image-viewer"><button class="close-viewer" id="closeViewerBtn">✕</button><div class="viewer-main" id="viewerMain"><img id="viewerImage" class="viewer-image" alt="大图预览"></div><div class="viewer-footer"><div class="viewer-nav"><button class="nav-btn" id="prevImageBtn">◀</button><span class="viewer-counter" id="viewerCounter">1 / 1</span><button class="nav-btn" id="nextImageBtn">▶</button></div></div></div>
+
+    <script>
+        // ========== 水波纹背景引擎 ==========
+        (function() {
+            const canvas = document.getElementById('waterCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            let w, h, ripples = [];
+            function resize() { w = window.innerWidth; h = window.innerHeight; canvas.width = w; canvas.height = h; drawBG(); }
+            function drawBG() {
+                let grad = ctx.createLinearGradient(0, 0, w, h);
+                grad.addColorStop(0, '#d4ecff'); grad.addColorStop(0.5, '#c5e4ff'); grad.addColorStop(1, '#b0d4fc');
+                ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+                for(let i=0;i<3;i++) { ctx.beginPath(); ctx.arc(w*(0.2+i*0.3), h*0.5, 180+i*50, 0, Math.PI*2); ctx.fillStyle = `rgba(255,255,255,0.1)`; ctx.fill(); }
+            }
+            function addRipple(x,y,s=0.6){ ripples.push({x,y,radius:5,strength:s}); if(ripples.length>35) ripples.shift(); }
+            function update(){ for(let i=0;i<ripples.length;i++){ let r=ripples[i]; r.radius+=4.2; r.strength*=0.985; if(r.radius>300||r.strength<0.01) ripples.splice(i--,1); } }
+            function render(){ if(!ctx) return; drawBG();
+                for(let r of ripples){ if(r.radius<8) continue;
+                    ctx.beginPath(); ctx.arc(r.x,r.y,r.radius*0.9,0,Math.PI*2); ctx.fillStyle=`rgba(100,180,250,${r.strength*0.08})`; ctx.fill();
+                    ctx.beginPath(); ctx.arc(r.x,r.y,r.radius*0.6,0,Math.PI*2); ctx.fillStyle=`rgba(80,160,240,${r.strength*0.12})`; ctx.fill();
+                    ctx.beginPath(); ctx.arc(r.x,r.y,r.radius*0.3,0,Math.PI*2); ctx.fillStyle=`rgba(120,200,255,${r.strength*0.15})`; ctx.fill();
+                    for(let j=1;j<=2+Math.floor(r.radius/45);j++){ let ringR=r.radius*(0.3+j*0.25); if(ringR>r.radius) continue; ctx.beginPath(); ctx.arc(r.x,r.y,ringR,0,Math.PI*2); ctx.strokeStyle=`rgba(90,170,240,${r.strength*0.12})`; ctx.stroke(); }
+                }
+            }
+            function animate(){ update(); render(); requestAnimationFrame(animate); }
+            let last=0; function onMove(e){ let now=Date.now(); if(now-last>60){ last=now; addRipple(e.clientX,e.clientY,0.6); } }
+            window.addEventListener('resize', ()=>{ resize(); drawBG(); });
+            document.addEventListener('mousemove', onMove); document.addEventListener('click', (e)=>addRipple(e.clientX,e.clientY,0.85));
+            resize(); animate();
+        })();
+
+        // ========== 用户认证 ==========
+        let currentUser = null;
+        function showAuthError(msg) { let errDiv = document.getElementById('authError'); errDiv.innerText = msg; errDiv.style.display = 'block'; setTimeout(()=>errDiv.style.display='none', 5000); }
+        function showAuthSuccess(msg) { let errDiv = document.getElementById('authError'); errDiv.innerText = msg; errDiv.style.backgroundColor = 'rgba(46, 204, 113, 0.15)'; errDiv.style.color = '#27ae60'; errDiv.style.display = 'block'; setTimeout(()=>{ errDiv.style.display = 'none'; errDiv.style.backgroundColor = 'rgba(231, 76, 60, 0.15)'; errDiv.style.color = '#c0392b'; }, 3000); }
+        function getUsers() { return JSON.parse(localStorage.getItem('ai_users') || '[]'); }
+        function saveUsers(users) { localStorage.setItem('ai_users', JSON.stringify(users)); }
+
+        let countdown = 0, countdownInterval = null;
+        async function sendCode() {
+            let email = document.getElementById('regEmail').value.trim();
+            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showAuthError('请输入正确的邮箱格式'); return false; }
+            const sendBtn = document.getElementById('sendCodeBtn');
+            try {
+                const response = await fetch('/api/send-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+                const data = await response.json();
+                if (data.success) {
+                    showAuthSuccess(`✅ 验证码已发送至 ${email}，请查收邮件`);
+                    countdown = 60; sendBtn.disabled = true;
+                    if (countdownInterval) clearInterval(countdownInterval);
+                    countdownInterval = setInterval(() => { countdown--; sendBtn.innerText = `${countdown}秒后重试`; if (countdown <= 0) { clearInterval(countdownInterval); sendBtn.disabled = false; sendBtn.innerText = '获取验证码'; } }, 1000);
+                    return true;
+                } else { showAuthError(data.error || '发送失败'); return false; }
+            } catch (err) { showAuthError('网络错误，请确保后端服务已启动'); return false; }
+        }
+
+        async function register(email, code, pwd, confirm) {
+            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showAuthError('邮箱格式错误'); return false; }
+            if (!code) { showAuthError('请输入验证码'); return false; }
+            if (!pwd || pwd.length < 6) { showAuthError('密码至少6位'); return false; }
+            if (pwd !== confirm) { showAuthError('两次密码不一致'); return false; }
+            try {
+                const verifyRes = await fetch('/api/verify-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, code }) });
+                const verifyData = await verifyRes.json();
+                if (!verifyData.success) { showAuthError(verifyData.error || '验证码错误或已过期'); return false; }
+            } catch (err) { showAuthError('验证失败，请重试'); return false; }
+            const users = getUsers();
+            if (users.find(u => u.email === email)) { showAuthError('该邮箱已注册'); return false; }
+            users.push({ id: Date.now(), email, password: pwd });
+            saveUsers(users);
+            showAuthSuccess('注册成功！请登录');
+            document.querySelector('[data-tab="login"]').click();
+            return true;
+        }
+
+        function login(email, pwd) {
+            if (!email || !pwd) { showAuthError('请填写邮箱和密码'); return false; }
+            const users = getUsers();
+            const user = users.find(u => u.email === email && u.password === pwd);
+            if (!user) { showAuthError('邮箱或密码错误'); return false; }
+            currentUser = user;
+            localStorage.setItem('ai_current_user', JSON.stringify({ id: user.id, email: user.email }));
+            showPaintingInterface(user.email);
+            return true;
+        }
+
+        function logout() { currentUser = null; localStorage.removeItem('ai_current_user'); document.getElementById('authContainer').style.display = 'flex'; document.getElementById('paintingInterface').style.display = 'none'; }
+        function showPaintingInterface(email) { document.getElementById('authContainer').style.display = 'none'; document.getElementById('paintingInterface').style.display = 'block'; document.getElementById('userDisplay').innerText = email; document.getElementById('userAvatar').innerHTML = email.charAt(0).toUpperCase(); }
+        function checkAutoLogin() {
+            let saved = localStorage.getItem('ai_current_user');
+            if (saved) { try { let data = JSON.parse(saved); let users = getUsers(); let found = users.find(u => u.id === data.id); if (found) { currentUser = found; showPaintingInterface(found.email); return true; } } catch(e){} }
+            document.getElementById('authContainer').style.display = 'flex'; document.getElementById('paintingInterface').style.display = 'none'; return false;
+        }
+
+        document.querySelectorAll('.auth-tab').forEach(tab => { tab.addEventListener('click', () => { document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active')); tab.classList.add('active'); let isLogin = tab.dataset.tab === 'login'; document.getElementById('loginForm').style.display = isLogin ? 'block' : 'none'; document.getElementById('registerForm').style.display = isLogin ? 'none' : 'block'; document.querySelector('.auth-switch span').innerText = isLogin ? '立即注册' : '返回登录'; }); });
+        document.getElementById('switchToRegister').addEventListener('click', () => { document.querySelector('[data-tab="register"]').click(); });
+        document.getElementById('doLoginBtn').onclick = () => login(document.getElementById('loginEmail').value.trim(), document.getElementById('loginPassword').value);
+        document.getElementById('doRegisterBtn').onclick = async () => { await register(document.getElementById('regEmail').value.trim(), document.getElementById('regCode').value.trim(), document.getElementById('regPassword').value, document.getElementById('regConfirmPwd').value); };
+        document.getElementById('sendCodeBtn').onclick = async () => { await sendCode(); };
+        document.getElementById('logoutBtn')?.addEventListener('click', logout);
+
+        // ========== 绘画功能 ==========
+        const $ = id => document.getElementById(id);
+        const apiKeyInput = $('apiKey'), promptInput = $('prompt'), modelSelect = $('model'), sizeSelect = $('size'), genBtn = $('genBtn');
+        const liveResultArea = $('liveResultArea'), liveLoading = $('liveLoading'), errorMsgDiv = $('errorMsg'), historyGrid = $('historyGrid'), clearHistoryBtn = $('clearHistoryBtn');
+        const refUpload = $('refUpload'), refPreviewImg = $('refPreviewImg'), refFileNameSpan = $('refFileName'), clearRefBtn = $('clearRefBtn');
+        const historyDetailModal = $('historyDetailModal'), closeDetailBtn = $('closeDetailBtn'), detailDateSpan = $('detailDate'), detailPromptArea = $('detailPromptArea'), detailLongGallery = $('detailLongGallery');
+        
+        // 大图查看器相关
+        const imageViewer = $('imageViewer'), viewerMain = $('viewerMain'), viewerImage = $('viewerImage'), viewerCounter = $('viewerCounter'), prevBtn = $('prevImageBtn'), nextBtn = $('nextImageBtn'), closeViewerBtn = $('closeViewerBtn');
+        let currentGalleryImages = [], currentImageIndex = 0;
+        function openImageViewer(images, index) { if (!images || images.length === 0) return; currentGalleryImages = images; currentImageIndex = index; updateViewerImage(); imageViewer.classList.add('active'); document.body.style.overflow = 'hidden'; }
+        function updateViewerImage() { if (currentGalleryImages.length > 0 && currentImageIndex >= 0 && currentImageIndex < currentGalleryImages.length) { viewerImage.src = currentGalleryImages[currentImageIndex]; viewerCounter.innerText = `${currentImageIndex + 1} / ${currentGalleryImages.length}`; } }
+        function nextImage() { if (currentGalleryImages.length === 0) return; currentImageIndex = (currentImageIndex + 1) % currentGalleryImages.length; updateViewerImage(); }
+        function prevImage() { if (currentGalleryImages.length === 0) return; currentImageIndex = (currentImageIndex - 1 + currentGalleryImages.length) % currentGalleryImages.length; updateViewerImage(); }
+        function closeImageViewer() { imageViewer.classList.remove('active'); document.body.style.overflow = ''; currentGalleryImages = []; }
+        prevBtn.onclick = (e) => { e.stopPropagation(); prevImage(); };
+        nextBtn.onclick = (e) => { e.stopPropagation(); nextImage(); };
+        closeViewerBtn.onclick = closeImageViewer;
+        viewerMain.onclick = (e) => { e.stopPropagation(); closeImageViewer(); };
+        imageViewer.addEventListener('click', (e) => { if (e.target === imageViewer) closeImageViewer(); });
+        document.addEventListener('keydown', (e) => { if (!imageViewer.classList.contains('active')) return; if (e.key === 'ArrowLeft') prevImage(); else if (e.key === 'ArrowRight') nextImage(); else if (e.key === 'Escape') closeImageViewer(); });
+        
+        let currentRefBase64 = null;
+        
+        // 历史数据格式：按提示词归类的合并数据
+        let historyGroups = [];
+        
+        function loadHistory() { 
+            let stored = localStorage.getItem('ai_art_history_groups');
+            if (stored) {
+                historyGroups = JSON.parse(stored);
+            } else {
+                // 兼容旧数据
+                let oldData = localStorage.getItem('ai_art_history');
+                if (oldData) {
+                    let oldItems = JSON.parse(oldData);
+                    const groupMap = new Map();
+                    for (const item of oldItems) {
+                        const key = item.prompt;
+                        if (groupMap.has(key)) {
+                            const existing = groupMap.get(key);
+                            existing.images.push(...item.images);
+                            existing.lastDate = item.date;
+                        } else {
+                            groupMap.set(key, {
+                                id: Date.now() + Math.random(),
+                                prompt: key,
+                                images: [...item.images],
+                                lastDate: item.date
+                            });
+                        }
+                    }
+                    historyGroups = Array.from(groupMap.values());
+                    saveHistory();
+                } else {
+                    historyGroups = [];
+                }
+            }
+            renderHistory(); 
+        }
+        
+        function saveHistory() { 
+            localStorage.setItem('ai_art_history_groups', JSON.stringify(historyGroups)); 
+            renderHistory(); 
+        }
+        
+        function addHistoryRecord(images, prompt) { 
+            const now = new Date();
+            const dateStr = `${now.toLocaleDateString()} ${now.toLocaleTimeString()}`;
+            const existingGroup = historyGroups.find(g => g.prompt === prompt);
+            
+            if (existingGroup) {
+                existingGroup.images.push(...images);
+                existingGroup.lastDate = dateStr;
+            } else {
+                historyGroups.unshift({
+                    id: Date.now(),
+                    prompt: prompt,
+                    images: images,
+                    lastDate: dateStr
+                });
+            }
+            if (historyGroups.length > 50) historyGroups.pop();
+            saveHistory(); 
+        }
+        
+        function renderHistory() { 
+            if(!historyGrid) return; 
+            if(!historyGroups.length) { 
+                historyGrid.innerHTML='<div class="placeholder-text">✨ 暂无记录</div>'; 
+                return; 
+            } 
+            historyGrid.innerHTML = historyGroups.map(group => `
+                <div class="history-card" data-id="${group.id}">
+                    <img class="history-img" src="${group.images[0]}" loading="lazy">
+                    <div class="history-info"><span>📅 ${group.lastDate}</span><span>${group.images.length}张</span></div>
+                    <div class="history-prompt">
+                        <span class="prompt-text">${escapeHtml(group.prompt)}</span>
+                        <div class="apply-overlay">
+                            <button class="apply-btn-text" data-prompt="${escapeHtml(group.prompt)}">✨ 应用提示词</button>
+                        </div>
+                    </div>
+                </div>
+            `).join(''); 
+            
+            document.querySelectorAll('.history-card').forEach(card => { 
+                card.onclick = (e) => { 
+                    if (e.target.classList && e.target.classList.contains('apply-btn-text')) return;
+                    let id = parseInt(card.dataset.id); 
+                    let group = historyGroups.find(g => g.id === id); 
+                    if(group) showHistoryDetail(group); 
+                }; 
+            });
+            
+            document.querySelectorAll('.apply-btn-text').forEach(btn => {
+                btn.onclick = (e) => {
+                    e.stopPropagation();
+                    const prompt = btn.dataset.prompt;
+                    if (prompt && promptInput) {
+                        promptInput.value = prompt;
+                        const originalText = btn.innerText;
+                        btn.innerText = '✓ 已应用';
+                        setTimeout(() => { btn.innerText = originalText; }, 1200);
+                        promptInput.focus();
+                    }
+                };
+            });
+        }
+        
+        function escapeHtml(str) { 
+            if (!str) return '';
+            return str.replace(/[&<>]/g, function(m) { 
+                if (m === '&') return '&amp;'; 
+                if (m === '<') return '&lt;'; 
+                if (m === '>') return '&gt;'; 
+                return m; 
+            }); 
+        }
+        
+        function showHistoryDetail(group) { 
+            if (!group) return;
+            detailDateSpan.innerText = `📅 ${group.lastDate} · ${group.images.length} 幅作品`; 
+            detailPromptArea.innerText = `🎨 ${group.prompt}`; 
+            detailLongGallery.innerHTML = group.images.map((url, idx) => `
+                <div class="history-long-item" data-index="${idx}">
+                    <img src="${url}" loading="lazy" style="width:100%; height:auto; display:block;">
+                </div>
+            `).join('');
+            // 重新绑定点击事件
+            document.querySelectorAll('.history-long-item').forEach(item => {
+                item.onclick = (e) => { 
+                    e.stopPropagation(); 
+                    const idx = parseInt(item.dataset.index); 
+                    openImageViewer(group.images, idx); 
+                };
+            });
+            historyDetailModal.classList.add('active'); 
+        }
+        
+        closeDetailBtn.onclick = () => historyDetailModal.classList.remove('active');
+        historyDetailModal.onclick = (e) => { if(e.target === historyDetailModal) historyDetailModal.classList.remove('active'); };
+        clearHistoryBtn.onclick = () => { if(confirm('清空所有历史？')) { historyGroups = []; saveHistory(); } };
+
+        refUpload.onchange = (e) => { let file = e.target.files[0]; if(file) { let reader = new FileReader(); reader.onload = (ev) => { currentRefBase64 = ev.target.result; refPreviewImg.src = currentRefBase64; refPreviewImg.style.display = 'block'; refFileNameSpan.innerText = file.name; }; reader.readAsDataURL(file); } };
+        clearRefBtn.onclick = () => { currentRefBase64 = null; refPreviewImg.style.display = 'none'; refFileNameSpan.innerText = '未选择'; refUpload.value = ''; };
+        document.querySelector('.ref-label')?.addEventListener('click', () => refUpload.click());
+
+        async function generate() {
+            let apiKey = apiKeyInput.value.trim(), promptRaw = promptInput.value.trim(), model = modelSelect.value, size = sizeSelect.value;
+            let batch = parseInt(document.querySelector('input[name="batchNum"]:checked')?.value || '1');
+            if(!apiKey) { errorMsgDiv.innerText='❌ 请填写API Key'; errorMsgDiv.style.display='block'; setTimeout(()=>errorMsgDiv.style.display='none',3000); return; }
+            if(!promptRaw) { errorMsgDiv.innerText='❌ 请填写画面描述'; errorMsgDiv.style.display='block'; setTimeout(()=>errorMsgDiv.style.display='none',3000); return; }
+            let finalPrompt = promptRaw + (currentRefBase64 ? ' 参考图氛围' : '');
+            genBtn.disabled = true; liveLoading.style.display = 'flex'; liveResultArea.innerHTML = ''; errorMsgDiv.style.display = 'none';
+            let urls = [];
+            try {
+                for(let i = 0; i < batch; i++) {
+                    const response = await fetch('https://api.fengjungpt.com/v1/images/generations', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+                        body: JSON.stringify({ model: model, prompt: finalPrompt + (batch > 1 ? ` 变奏 ${i+1}` : ''), n: 1, size: size, response_format: 'url' })
+                    });
+                    if (!response.ok) { const errorData = await response.json().catch(() => ({})); throw new Error(errorData.error?.message || `API错误 ${response.status}`); }
+                    const data = await response.json();
+                    if (data.data && data.data[0] && data.data[0].url) urls.push(data.data[0].url);
+                    else throw new Error('返回数据异常');
+                }
+                liveResultArea.innerHTML = urls.map(url => `<div class="result-item" onclick="openImageViewer(['${url}'], 0)"><img src="${url}"></div>`).join('');
+                if(urls.length) addHistoryRecord(urls, finalPrompt);
+            } catch(err) { errorMsgDiv.innerText = `❌ 生成失败: ${err.message}`; errorMsgDiv.style.display = 'block'; console.error('生成错误:', err); } 
+            finally { genBtn.disabled = false; liveLoading.style.display = 'none'; }
+        }
+        
+        genBtn.onclick = generate;
+        loadHistory();
+        checkAutoLogin();
+    </script>
+</body>
+</html>
